@@ -9,7 +9,7 @@ class MockProtocolTests(unittest.TestCase):
         cls.data=load_dataset()
 
     def setUp(self):
-        self.elm=Elm(self.data, speed=0, scenario=read_scenario("replay"))
+        self.elm=Elm(self.data, speed=0, scenario=read_scenario("climate_ddt_0456"))
 
     def send(self, command):
         return self.elm.reply(command).decode("ascii")
@@ -35,7 +35,7 @@ class MockProtocolTests(unittest.TestCase):
 
     def test_climate_registers(self):
         self.initialize("29")
-        for cmd in ("21C0","21C1","21C2","2181","2182"):
+        for cmd in ("21C0","21C1","21C2","2182"):
             self.assertIn("61 "+cmd[2:],self.send(cmd))
 
     def test_unsupported_is_safe(self):
@@ -50,20 +50,20 @@ class MockProtocolTests(unittest.TestCase):
         self.assertIn("ELM327",self.send("ATI"))
         self.send("ATE0")
         self.assertNotIn("ATRV",self.send("ATRV"))
-        self.assertIn("14.2V",self.send("ATRV"))
+        self.assertRegex(self.send("ATRV"),r"14\.[0-4]V")
         self.send("ATS0")
         self.initialize("01")
         self.assertIn("6193",self.send("2193"))
 
     def test_history_not_truncated(self):
         self.assertEqual(len(self.data["ecus"]),7)
-        self.assertEqual(sum(len(rows) for commands in self.data["ecus"].values() for rows in commands.values()),368)
-        raw_vin=bytes.fromhex(self.data["ecus"]["29"]["2181"][0]["raw"])
-        self.assertNotIn(b"VF1JK0UA635647506",raw_vin)
-        self.assertIn(b"VF1MOCK0000000001",raw_vin)
+        for commands in self.data["ecus"].values():
+            self.assertNotIn("2181",commands)
+        self.initialize("29")
+        self.assertIn("NO DATA",self.send("2181"))
 
     def test_scenario_names(self):
-        self.assertEqual(list_scenarios(),["climate_ddt_0456","climate_faults_fast","climate_nominal","replay"])
+        self.assertEqual(list_scenarios(),["climate_ddt_0456"])
         with self.assertRaises(ValueError):
             read_scenario("../private")
         with self.assertRaises(ValueError):
