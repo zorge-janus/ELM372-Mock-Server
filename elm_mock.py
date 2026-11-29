@@ -34,7 +34,7 @@ class Elm:
         self.ecus=dataset["ecus"]
         self.speed=speed
         self.definition=definition
-        self.scenario=scenario or {"id":"replay","mode":"replay"}
+        self.scenario=scenario or read_scenario("climate_ddt_0456")
         self.indices=collections.Counter()
         self.climate_started=False
         self.started=time.monotonic()
@@ -64,7 +64,7 @@ class Elm:
         elif command=="ATI":
             out="ELM327 v1.5"
         elif command=="ATRV":
-            out="14.2V"
+            out=f"{14.2+0.12*__import__('math').sin((time.monotonic()-self.started)/9):.1f}V"
         elif command=="ATE0":
             self.echo=False
             out="OK"
@@ -103,6 +103,8 @@ class Elm:
             out="?"
         elif not re.fullmatch(r"(?:21[0-9A-F]{2}|22[0-9A-F]{4}|1A[0-9A-F]{2}|17FF00)",command):
             out="?"
+        elif command in ("2181","22F190","1A90","1A80"):
+            out="NO DATA"
         elif not self.initialized:
             out="NO DATA"
             delay=1200
@@ -121,15 +123,16 @@ class Elm:
             if (samples and self.definition is not None
                     and self.scenario["mode"]=="dynamic_climate"
                     and self.address=="29" and command in ("21C0","21C1","21C2","2182")):
-                if not self.climate_started:
-                    self.started=time.monotonic()
-                    self.climate_started=True
                 elapsed=time.monotonic()-self.started
                 if dropout(command,elapsed,self.scenario):
                     out="NO DATA"
                 else:
                     # Use first recorded frame as a stable baseline for all dynamic fields.
-                    out=encode(self.definition,command,samples[0]["raw"],elapsed,self.scenario)
+                    out=encode(self.definition,command,entry["raw"],elapsed,self.scenario)
+            if samples and self.address=="01" and command=="17FF00":
+                phase=(time.monotonic()-self.started)%240
+                if phase<180 or phase>=220:
+                    out="57 00"
             if not self.spaces and re.fullmatch(r"(?:[0-9A-Fa-f]{2}\s*)+",out):
                 out="".join(out.split())
         if self.speed:
