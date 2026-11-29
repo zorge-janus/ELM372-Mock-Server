@@ -12,9 +12,9 @@ def values(elapsed, scenario):
     ac = 120 <= t < 180
     equipment = 180 <= t < 210
     result = {
-        "Température intérieure":4+18*warm,
-        "Pression Fréon Condenseur":8.4 if ac else 5.2,
-        "Consigne PWM GMV habitacle":25+65*(1-warm),
+        "Température intérieure":4+18*warm+0.6*math.sin(t/11),
+        "Pression Fréon Condenseur":(8.4 if ac else 5.2)+0.25*math.sin(t/8),
+        "Consigne PWM GMV habitacle":25+65*(1-warm)+2*math.sin(t/7),
         "Position volet mixage gauche":95-55*warm,
         "Position volet mixage droit":92-50*warm,
         "Position volet distribution pieds":50+15*math.sin(t/25),
