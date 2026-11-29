@@ -11,7 +11,7 @@ def load_dataset(path=None):
         obj = json.loads(Path(path).read_text(encoding="utf-8-sig"))
         if "ecus" not in obj:
             raise ValueError("Dataset must contain ecus")
-        return obj
+        return sanitize(obj)
     blob = CORPUS.read_text(encoding="ascii").strip()
     if len(blob) > 200000:
         raise ValueError("Replay corpus too large")
@@ -27,4 +27,12 @@ def load_dataset(path=None):
                 {"raw": " ".join(line[i:i+2] for i in range(0,len(line),2)), "ms": int(ms)}
                 for line, ms in rows
             ]
-    return {"schema": "offline-replay-v1", "sources": ["Sanitized recorded diagnostic frames"], "ecus": ecus}
+    return sanitize({"schema": "offline-replay-v1", "sources": ["Sanitized recorded diagnostic frames"], "ecus": ecus})
+
+
+def sanitize(obj):
+    # Never serve VIN registers, including external datasets.
+    for commands in obj["ecus"].values():
+        for request in ("2181", "22F190", "1A90", "1A80"):
+            commands.pop(request, None)
+    return obj
