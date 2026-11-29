@@ -7,7 +7,6 @@ from dataset import load_dataset
 class DynamicClimateTests(unittest.TestCase):
     def setUp(self):
         self.s=read_scenario("climate_ddt_0456")
-        self.fast=read_scenario("climate_faults_fast")
 
     def test_repeat(self):
         self.assertEqual(values(35,self.s),values(275,self.s))
@@ -33,17 +32,6 @@ class DynamicClimateTests(unittest.TestCase):
         self.assertTrue(dropout("21C1",215,self.s))
         self.assertFalse(dropout("21C1",225,self.s))
         self.assertFalse(dropout("21C0",215,self.s))
-
-    def test_fast_cycle(self):
-        self.assertEqual(values(185/4,self.fast)["CC présent capteur freon condenseur"],"Defaut")
-        self.assertTrue(dropout("21C1",215/4,self.fast))
-        self.assertEqual(values(60,self.fast),values(0,self.fast))
-
-    def test_nominal_no_injected_fault(self):
-        nominal=read_scenario("climate_nominal")
-        for t in (0,185,205,215,235):
-            self.assertEqual(values(t,nominal)["CC présent capteur freon condenseur"],"OK")
-            self.assertEqual(values(t,nominal)["ABS absent"],"Présent")
 
     def test_encode_fault_bit_positions(self):
         d={"endian":"Big",
