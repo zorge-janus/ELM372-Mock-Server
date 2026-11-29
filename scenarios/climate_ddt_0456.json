@@ -1,6 +1,6 @@
 {
   "id": "climate_ddt_0456",
-  "description": "DDT Mobile 0.4.5.6 acceptance scenario: 21C0 active/memory flags, 2182 ABS communication counter, 21C1 dropout and recovery.",
+  "description": "Combined ABS, engine recorded-frame replay and dynamic CLIMAT with periodic faults",
   "mode": "dynamic_climate",
   "clock_rate": 1,
   "cycle_seconds": 240,
