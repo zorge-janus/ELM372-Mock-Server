@@ -1,5 +1,6 @@
 """Offline ELM327 KWP simulator with scenario files; no vehicle I/O."""
 import argparse
+import bisect
 import collections
 import json
 from pathlib import Path
@@ -51,6 +52,9 @@ class FaultPlan:
 class Elm:
     def __init__(self, dataset, speed=.1, definition=None, scenario=None, fault_plan=None, started=None):
         self.ecus=dataset["ecus"]
+        self.duration_ms=dataset.get("duration_ms",0)
+        self.timed=dataset.get("schema")=="local-timed-replay-v1"
+        self.times={(a,r):[row["t_ms"] for row in rows] for a,commands in self.ecus.items() for r,rows in commands.items() if rows and "t_ms" in rows[0]}
         self.speed=speed
         self.definition=definition
         self.scenario=scenario or read_scenario("climate_ddt_0456")
@@ -134,15 +138,22 @@ class Elm:
             samples=self.ecus.get(self.address,{}).get(command,[])
             if samples:
                 key=(self.address,command)
-                i=self.indices[key]
-                self.indices[key]+=1
-                entry=samples[i%len(samples)]
+                if key in self.times:
+                    phase=int((time.monotonic()-self.started)*1000)%self.duration_ms
+                    i=bisect.bisect_right(self.times[key],phase)-1
+                    entry=samples[max(0,i)]
+                    if i<0:
+                        entry={"raw":"NO DATA","ms":20}
+                else:
+                    i=self.indices[key]
+                    self.indices[key]+=1
+                    entry=samples[i%len(samples)]
                 out=entry["raw"]
                 delay=entry["ms"]
             else:
                 out="NO DATA"
                 delay=1200
-            if (samples and self.definition is not None
+            if (not self.timed and samples and self.definition is not None
                     and self.scenario["mode"]=="dynamic_climate"
                     and self.address=="29" and command in ("21C0","21C1","21C2","2182")):
                 elapsed=time.monotonic()-self.started
@@ -151,7 +162,7 @@ class Elm:
                 else:
                     # Use first recorded frame as a stable baseline for all dynamic fields.
                     out=encode(self.definition,command,entry["raw"],elapsed,self.scenario)
-            if samples and self.address=="01" and command=="17FF00":
+            if not self.timed and samples and self.address=="01" and command=="17FF00":
                 phase=(time.monotonic()-self.started)%240
                 if phase<180 or phase>=220:
                     out="57 00"
@@ -208,8 +219,9 @@ def main(argv=None):
         parser.error(str(exc))
     if not 0<=args.speed<=2:
         parser.error("--speed must be 0..2")
+    dataset=load_dataset(args.data)
     definition=None
-    if scenario["mode"]=="dynamic_climate":
+    if dataset.get("schema")!="local-timed-replay-v1" and scenario["mode"]=="dynamic_climate":
         path=args.definition or (ROOT/"Clim_J81_Serie_(vers07).json")
         if not path.is_file():
             parser.error("Scenario requires original Clim_J81_Serie_(vers07).json in project folder or --definition PATH")
@@ -219,7 +231,6 @@ def main(argv=None):
         commands={r.get("sentbytes") for r in definition.get("requests",[])}
         if not {"21C0","21C1","21C2","2182"}.issubset(commands):
             parser.error("DDT definition missing required CLIMAT registers")
-    dataset=load_dataset(args.data)
     fault_plan=FaultPlan(args.disconnect_after)
     vehicle_started=time.monotonic()
     print("OFFLINE MOCK / no vehicle connection",flush=True)
@@ -231,7 +242,7 @@ def main(argv=None):
             parser.error("Install pyserial: py -3 -m pip install pyserial")
         with serial.Serial(args.serial,38400,timeout=.2,write_timeout=5) as port:
             print("Bluetooth SPP:",args.serial,flush=True)
-            elm=Elm(dataset,args.speed,definition,scenario)
+            elm=Elm(dataset,args.speed,definition,scenario,started=vehicle_started)
             serve_stream(lambda:port.read(port.in_waiting or 1),port.write,elm)
     else:
         class Handler(socketserver.BaseRequestHandler):
