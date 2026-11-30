@@ -1,7 +1,7 @@
 import unittest
 
 from dataset import load_dataset
-from elm_mock import Elm, list_scenarios, read_scenario
+from elm_mock import Elm, FaultPlan, InjectedDisconnect, list_scenarios, read_scenario
 
 class MockProtocolTests(unittest.TestCase):
     @classmethod
@@ -61,6 +61,31 @@ class MockProtocolTests(unittest.TestCase):
             self.assertNotIn("2181",commands)
         self.initialize("29")
         self.assertIn("NO DATA",self.send("2181"))
+
+    def test_multi_ecu_registers(self):
+        for addr,commands in (
+            ("29",("21C0","21C1","21C2","2182")),
+            ("7A",("21A9","21AA","21AB","21AC","21AE","21AF")),
+            ("01",("2193","2194","2197","2195","17FF00"))):
+            self.initialize(addr)
+            self.assertIn("61 80",self.send("2180"))
+            for cmd in commands:
+                self.assertIn("57 " if cmd=="17FF00" else "61 "+cmd[2:],self.send(cmd),addr+" "+cmd)
+            self.send("ATPC")
+
+    def test_one_shot_disconnect_survives_new_client(self):
+        plan=FaultPlan(2)
+        first=Elm(self.data,speed=0,fault_plan=plan)
+        first.reply("ATI")
+        first.reply("2180")
+        with self.assertRaises(InjectedDisconnect):
+            first.reply("2193")
+        second=Elm(self.data,speed=0,fault_plan=plan)
+        second.reply("ATSP5")
+        second.reply("ATSH8101F1")
+        self.assertIn(b"BUS INIT: OK",second.reply("ATFI"))
+        self.assertIn(b"61 80",second.reply("2180"))
+        self.assertIn(b"61 93",second.reply("2193"))
 
     def test_scenario_names(self):
         self.assertEqual(list_scenarios(),["climate_ddt_0456"])
