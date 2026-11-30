@@ -108,6 +108,15 @@ class MockProtocolTests(unittest.TestCase):
         with patch("elm_mock.time.monotonic",return_value=113):
             self.assertIn("61 C1 01",self.send("21C1"))
 
+    def test_stale_timed_measurement(self):
+        data={"schema":"local-timed-replay-v1","duration_ms":100000,"ecus":{"29":{"21C1":[{"raw":"61 C1 01","ms":0,"t_ms":2000}]}}}
+        self.elm=Elm(data,speed=0,started=100)
+        self.initialize("29")
+        with patch("elm_mock.time.monotonic",return_value=125):
+            self.assertIn("61 C1 01",self.send("21C1"))
+        with patch("elm_mock.time.monotonic",return_value=165):
+            self.assertIn("NO DATA",self.send("21C1"))
+
     def test_scenario_names(self):
         self.assertEqual(list_scenarios(),["climate_ddt_0456"])
         with self.assertRaises(ValueError):
