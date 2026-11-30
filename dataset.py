@@ -11,6 +11,19 @@ def load_dataset(path=None):
         obj = json.loads(Path(path).read_text(encoding="utf-8-sig"))
         if "ecus" not in obj:
             raise ValueError("Dataset must contain ecus")
+        if obj.get("schema")=="local-timed-replay-v1":
+            duration=obj.get("duration_ms")
+            if not isinstance(duration,int) or duration<=0:
+                raise ValueError("Invalid local replay duration")
+            base=load_dataset()
+            for address,commands in obj["ecus"].items():
+                for request,rows in commands.items():
+                    if not rows or any(not isinstance(row.get("t_ms"),int) or not 0<=row["t_ms"]<duration for row in rows):
+                        raise ValueError("Invalid local replay timestamp")
+                    base["ecus"].setdefault(address,{})[request]=sorted(rows,key=lambda row:row["t_ms"])
+            base["schema"]=obj["schema"]
+            base["duration_ms"]=duration
+            return sanitize(base)
         return sanitize(obj)
     blob = CORPUS.read_text(encoding="ascii").strip()
     if len(blob) > 200000:
