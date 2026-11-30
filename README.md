@@ -39,3 +39,12 @@ py -3 -m unittest discover -s tests -v
 ```
 
 Tests include protocol initialization, combined Multi ECU registers, privacy restrictions, synthetic climate encoding and one-shot TCP fault injection logic. Physical Bluetooth integration requires a Windows PC and Android device.
+
+## Local recorded timeline (optional)
+
+```bat
+py -3 import_capture.py DDT_night___Mobile_log.txt --out vehicle.local.json
+py -3 elm_mock.py --serial COM9 --data vehicle.local.json
+```
+
+This mode overlays verified ABS, Climate and Engine frames on the bundled identification corpus. All imported registers use one elapsed-time clock; before the first recorded sample a register returns NO DATA. The timeline loops at its recorded duration. Synthetic climate encoding and synthetic ABS fault suppression are disabled in this mode, so no original DDT definition is needed. The last known recorded frame is held until the next sample; this is replay, not a physical vehicle model. Keep the source log and generated vehicle.local.json private; do not commit them.
