@@ -1,4 +1,8 @@
 import unittest
+from unittest.mock import patch
+import tempfile
+import json
+from pathlib import Path
 
 from dataset import load_dataset
 from elm_mock import Elm, FaultPlan, InjectedDisconnect, list_scenarios, read_scenario
@@ -86,6 +90,23 @@ class MockProtocolTests(unittest.TestCase):
         self.assertIn(b"BUS INIT: OK",second.reply("ATFI"))
         self.assertIn(b"61 80",second.reply("2180"))
         self.assertIn(b"61 93",second.reply("2193"))
+
+    def test_timed_replay_overlay(self):
+        local={"schema":"local-timed-replay-v1","duration_ms":10000,"ecus":{"29":{"21C1":[{"raw":"61 C1 01","ms":0,"t_ms":2000},{"raw":"61 C1 02","ms":0,"t_ms":5000}]}}}
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/"vehicle.local.json"
+            p.write_text(json.dumps(local))
+            data=load_dataset(p)
+        elm=Elm(data,speed=0,started=100)
+        self.elm=elm
+        self.initialize("29")
+        self.assertIn("61 80",self.send("2180"))
+        with patch("elm_mock.time.monotonic",return_value=101):
+            self.assertIn("NO DATA",self.send("21C1"))
+        with patch("elm_mock.time.monotonic",return_value=106):
+            self.assertIn("61 C1 02",self.send("21C1"))
+        with patch("elm_mock.time.monotonic",return_value=113):
+            self.assertIn("61 C1 01",self.send("21C1"))
 
     def test_scenario_names(self):
         self.assertEqual(list_scenarios(),["climate_ddt_0456"])
