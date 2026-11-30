@@ -142,7 +142,7 @@ class Elm:
                     phase=int((time.monotonic()-self.started)*1000)%self.duration_ms
                     i=bisect.bisect_right(self.times[key],phase)-1
                     entry=samples[max(0,i)]
-                    if i<0:
+                    if i<0 or (command!="17FF00" and phase-entry["t_ms"]>60000):
                         entry={"raw":"NO DATA","ms":20}
                 else:
                     i=self.indices[key]
