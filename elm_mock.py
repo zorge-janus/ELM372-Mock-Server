@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import socketserver
 import time
+import threading
 
 from dataset import load_dataset
 from dynamic import dropout, encode
@@ -29,15 +30,34 @@ def read_scenario(name):
         raise ValueError("Invalid scenario clock")
     return config
 
+class InjectedDisconnect(ConnectionError):
+    """Synthetic transport interruption, not an ECU fault."""
+
+class FaultPlan:
+    def __init__(self, after=0):
+        self.after=after
+        self.count=0
+        self.fired=False
+        self.lock=threading.Lock()
+    def check(self, command):
+        if not self.after or not re.fullmatch(r"(?:21[0-9A-F]{2}|22[0-9A-F]{4}|1A[0-9A-F]{2}|17FF00)",command):
+            return
+        with self.lock:
+            self.count+=1
+            if self.count>=self.after and not self.fired:
+                self.fired=True
+                raise InjectedDisconnect("one-shot diagnostic transport interruption")
+
 class Elm:
-    def __init__(self, dataset, speed=.1, definition=None, scenario=None):
+    def __init__(self, dataset, speed=.1, definition=None, scenario=None, fault_plan=None, started=None):
         self.ecus=dataset["ecus"]
         self.speed=speed
         self.definition=definition
         self.scenario=scenario or read_scenario("climate_ddt_0456")
         self.indices=collections.Counter()
         self.climate_started=False
-        self.started=time.monotonic()
+        self.started=time.monotonic() if started is None else started
+        self.fault_plan=fault_plan
         self.reset()
     def reset(self):
         self.address=None
@@ -54,6 +74,8 @@ class Elm:
             if self.last is None:
                 return b">"
             command=self.last
+        if self.fault_plan is not None:
+            self.fault_plan.check(command)
         echo=self.echo
         self.last=command
         delay=20
@@ -171,7 +193,10 @@ def main(argv=None):
     parser.add_argument("--host",default="127.0.0.1")
     parser.add_argument("--port",type=int,default=35000)
     parser.add_argument("--speed",type=float,default=.1)
+    parser.add_argument("--disconnect-after",type=int,default=0,help="TCP only: close one client connection after N diagnostic requests, once per server run")
     args=parser.parse_args(argv)
+    if args.disconnect_after<0 or (args.serial and args.disconnect_after):
+        parser.error("--disconnect-after requires TCP and a nonnegative count")
     if args.list_scenarios:
         for name in list_scenarios():
             item=read_scenario(name)
@@ -195,6 +220,8 @@ def main(argv=None):
         if not {"21C0","21C1","21C2","2182"}.issubset(commands):
             parser.error("DDT definition missing required CLIMAT registers")
     dataset=load_dataset(args.data)
+    fault_plan=FaultPlan(args.disconnect_after)
+    vehicle_started=time.monotonic()
     print("OFFLINE MOCK / no vehicle connection",flush=True)
     print("Scenario:",scenario["id"],"mode:",scenario["mode"],"clock rate:",scenario.get("clock_rate",1),flush=True)
     if args.serial:
@@ -210,7 +237,7 @@ def main(argv=None):
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
                 print("TCP client:",self.client_address,flush=True)
-                elm=Elm(dataset,args.speed,definition,scenario)
+                elm=Elm(dataset,args.speed,definition,scenario,fault_plan,vehicle_started)
                 try:
                     serve_stream(lambda:self.request.recv(4096),self.request.sendall,elm,True)
                 except (ConnectionError,OSError) as exc:
