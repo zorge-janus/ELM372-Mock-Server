@@ -48,3 +48,13 @@ py -3 elm_mock.py --serial COM9 --data vehicle.local.json
 ```
 
 This mode overlays verified ABS, Climate and Engine frames on the bundled identification corpus. All imported registers use one elapsed-time clock; before the first recorded sample a register returns NO DATA. The timeline loops at its recorded duration. Synthetic climate encoding and synthetic ABS fault suppression are disabled in this mode, so no original DDT definition is needed. The last known recorded live frame is held for at most 60 seconds; older frames return NO DATA. DTC snapshots are exempt from the live-frame age limit; this is replay, not a physical vehicle model. Keep the source log and generated vehicle.local.json private; do not commit them.
+
+## Third-party scanner traffic logging
+
+Traffic recording is enabled by default for both serial and TCP. Each server start creates a new local logs/traffic_*.jsonl file. Requests are recorded before processing, including unsupported commands and commands denied by the read-only emulator. Responses include exact emitted bytes, elapsed time, session ID and ECU address before/after processing. Serial session IDs identify server stream lifetimes, not necessarily individual Bluetooth connections. LF separators are ignored by the protocol parser. No new diagnostic services are enabled.
+
+```bat
+py -3 elm_mock.py --serial COM9 --traffic-log logs/renault_app_test.jsonl
+```
+
+Use a new filename on every run. Use --no-traffic-log to opt out. Keep traces local: they can contain identifiers or other sensitive values. Do not commit raw traces; sanitize before sharing. Only test against the offline emulator. Unknown protocol commands may prevent a third-party scanner from completing discovery; inspect the trace before extending protocol support.
