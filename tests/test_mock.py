@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from dataset import load_dataset
-from elm_mock import Elm, FaultPlan, InjectedDisconnect, list_scenarios, read_scenario
+from elm_mock import TrafficLog, serve_stream, Elm, FaultPlan, InjectedDisconnect, list_scenarios, read_scenario
 
 class MockProtocolTests(unittest.TestCase):
     @classmethod
@@ -116,6 +116,28 @@ class MockProtocolTests(unittest.TestCase):
             self.assertIn("61 C1 01",self.send("21C1"))
         with patch("elm_mock.time.monotonic",return_value=165):
             self.assertIn("NO DATA",self.send("21C1"))
+
+    def test_traffic_trace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/"traffic.jsonl"
+            trace=TrafficLog(p)
+            chunks=iter([b"ATSP5\rATSH8129F1\rATFI\r",b"21C0\rATUNKNOWN\r14FF00\r\r",b""])
+            replies=[]
+            try:
+                serve_stream(lambda:next(chunks),replies.append,self.elm,True,trace,"tcp")
+            finally:
+                trace.close()
+            rows=[json.loads(line) for line in p.read_text().splitlines()]
+            requests=[r for r in rows if r["event"]=="request"]
+            responses=[r for r in rows if r["event"]=="response"]
+            self.assertEqual(len(requests),7)
+            self.assertEqual(requests[-1]["command"],"14FF00")
+            self.assertEqual(requests[-1]["raw"],"")
+            self.assertEqual(responses[3]["address"],"29")
+            self.assertIn("?",responses[4]["raw"])
+            self.assertIn("?",responses[5]["raw"])
+            self.assertEqual(bytes.fromhex(responses[3]["wire_hex"]),replies[3])
+            self.assertEqual(rows[-1]["event"],"session_end")
 
     def test_scenario_names(self):
         self.assertEqual(list_scenarios(),["climate_ddt_0456"])
