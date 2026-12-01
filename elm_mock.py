@@ -8,6 +8,8 @@ import re
 import socketserver
 import time
 import threading
+import datetime
+import uuid
 
 from dataset import load_dataset
 from dynamic import dropout, encode
@@ -48,6 +50,25 @@ class FaultPlan:
             if self.count>=self.after and not self.fired:
                 self.fired=True
                 raise InjectedDisconnect("one-shot diagnostic transport interruption")
+
+class TrafficLog:
+    """Local JSONL trace; exclusive file creation, flush each event."""
+    def __init__(self,path):
+        self.path=Path(path)
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        self.file=self.path.open("x",encoding="utf-8")
+        self.lock=threading.Lock()
+        self.start=time.monotonic()
+        self.seq=0
+    def event(self,session,kind,**fields):
+        with self.lock:
+            self.seq+=1
+            row=dict(seq=self.seq,utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                     elapsed_ms=round((time.monotonic()-self.start)*1000),session=session,event=kind,**fields)
+            self.file.write(json.dumps(row,ensure_ascii=True)+"\n")
+            self.file.flush()
+    def close(self):
+        with self.lock:self.file.close()
 
 class Elm:
     def __init__(self, dataset, speed=.1, definition=None, scenario=None, fault_plan=None, started=None):
@@ -174,25 +195,53 @@ class Elm:
         print(f"{self.address or '--'} {command} -> {out}",flush=True)
         return ((command+separator if echo else "")+out+separator+">").encode("ascii",errors="replace")
 
-def serve_stream(read,write,elm,stop_on_empty=False):
+def serve_stream(read,write,elm,stop_on_empty=False,trace=None,transport="unknown"):
     pending=bytearray()
-    while True:
-        data=read()
-        if not data:
-            if stop_on_empty:
-                return
-            continue
-        for char in data:
-            if char==13:
-                write(elm.reply(pending.decode("ascii",errors="replace")))
-                pending.clear()
-            elif char==10:
+    session=uuid.uuid4().hex[:12]
+    overflow=False
+    def log(kind,**fields):
+        if trace is not None:trace.event(session,kind,**fields)
+    log("session_start",transport=transport)
+    try:
+        while True:
+            data=read()
+            if not data:
+                if stop_on_empty:return
                 continue
-            elif len(pending)<1024:
-                pending.append(char)
-            else:
-                pending.clear()
-                write(b"?\r>")
+            for char in data:
+                if char==13:
+                    wire=bytes(pending)
+                    pending.clear()
+                    if overflow:
+                        overflow=False
+                        log("framing_error",reason="command exceeds 1024 bytes")
+                        write(b"?\r>")
+                        continue
+                    line=wire.decode("ascii",errors="replace")
+                    normalized=re.sub(r"\s+","",line).upper()
+                    effective=normalized or elm.last
+                    before=elm.address
+                    started=time.monotonic()
+                    log("request",raw=line,wire_hex=(wire+b"\r").hex(),command=effective,
+                        address=before,initialized=elm.initialized)
+                    try:
+                        response=elm.reply(line)
+                        write(response)
+                    except Exception as exc:
+                        log("exchange_error",command=effective,address=elm.address,error=type(exc).__name__,detail=str(exc))
+                        raise
+                    log("response",command=effective,address=elm.address,address_before=before,
+                        initialized=elm.initialized,raw=response.decode("ascii",errors="replace"),
+                        wire_hex=response.hex(),duration_ms=round((time.monotonic()-started)*1000))
+                elif char==10:
+                    continue
+                elif not overflow:
+                    if len(pending)<1024:pending.append(char)
+                    else:pending.clear();overflow=True
+    finally:
+        if pending:log("partial_request",wire_hex=bytes(pending).hex())
+        log("session_end")
+
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
@@ -205,7 +254,10 @@ def main(argv=None):
     parser.add_argument("--port",type=int,default=35000)
     parser.add_argument("--speed",type=float,default=.1)
     parser.add_argument("--disconnect-after",type=int,default=0,help="TCP only: close one client connection after N diagnostic requests, once per server run")
+    parser.add_argument("--traffic-log",type=Path,help="Local JSONL request/response trace; must be a new file")
+    parser.add_argument("--no-traffic-log",action="store_true",help="Disable default local traffic recording")
     args=parser.parse_args(argv)
+    if args.traffic_log and args.no_traffic_log:parser.error("Choose one logging option")
     if args.disconnect_after<0 or (args.serial and args.disconnect_after):
         parser.error("--disconnect-after requires TCP and a nonnegative count")
     if args.list_scenarios:
@@ -235,6 +287,11 @@ def main(argv=None):
     vehicle_started=time.monotonic()
     print("OFFLINE MOCK / no vehicle connection",flush=True)
     print("Scenario:",scenario["id"],"mode:",scenario["mode"],"clock rate:",scenario.get("clock_rate",1),flush=True)
+    trace=None
+    if not args.no_traffic_log:
+        path=args.traffic_log or ROOT/"logs"/("traffic_"+datetime.datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid.uuid4().hex[:6]+".jsonl")
+        trace=TrafficLog(path)
+        print("Traffic log:",trace.path,flush=True)
     if args.serial:
         try:
             import serial
@@ -243,14 +300,14 @@ def main(argv=None):
         with serial.Serial(args.serial,38400,timeout=.2,write_timeout=5) as port:
             print("Bluetooth SPP:",args.serial,flush=True)
             elm=Elm(dataset,args.speed,definition,scenario,started=vehicle_started)
-            serve_stream(lambda:port.read(port.in_waiting or 1),port.write,elm)
+            serve_stream(lambda:port.read(port.in_waiting or 1),port.write,elm,trace=trace,transport="serial")
     else:
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
                 print("TCP client:",self.client_address,flush=True)
                 elm=Elm(dataset,args.speed,definition,scenario,fault_plan,vehicle_started)
                 try:
-                    serve_stream(lambda:self.request.recv(4096),self.request.sendall,elm,True)
+                    serve_stream(lambda:self.request.recv(4096),self.request.sendall,elm,True,trace=trace,transport="tcp")
                 except (ConnectionError,OSError) as exc:
                     print("TCP disconnected:",exc,flush=True)
         class Server(socketserver.ThreadingTCPServer):
