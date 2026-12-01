@@ -139,8 +139,27 @@ class MockProtocolTests(unittest.TestCase):
             self.assertEqual(bytes.fromhex(responses[3]["wire_hex"]),replies[3])
             self.assertEqual(rows[-1]["event"],"session_end")
 
+    def test_obd_emu_discovery(self):
+        elm=Elm({"ecus":{}},speed=0,scenario=read_scenario("obd-emu"),started=100)
+        with patch("obd_emu.time.monotonic",return_value=105):
+            for cmd in ("AT","ATE0","ATL0","ATS0","ATH1","ATAL","ATSP0","ATAT2","ATST32"):
+                self.assertIn(b"OK",elm.reply(cmd),cmd)
+            self.assertIn(b"7E806410088188000",elm.reply("0100"))
+            self.assertIn(b"7E804410C0D48",elm.reply("010C"))
+            self.assertIn(b"7E803410D00",elm.reply("010D"))
+            self.assertIn(b"A6",elm.reply("ATDPN"))
+            self.assertIn(b"CAN 11/500",elm.reply("ATDP"))
+            self.assertIn(b"OK",elm.reply("ATSP7"))
+            self.assertIn(b"18DAF11006410088188000",elm.reply("0100"))
+            self.assertIn(b"OK",elm.reply("ATH0"))
+            self.assertIn(b"4300",elm.reply("03"))
+            self.assertIn(b"4700",elm.reply("07"))
+            self.assertIn(b"4A00",elm.reply("0A"))
+            self.assertIn(b"NO DATA",elm.reply("04"))
+            self.assertIn(b"NO DATA",elm.reply("22F190"))
+
     def test_scenario_names(self):
-        self.assertEqual(list_scenarios(),["climate_ddt_0456"])
+        self.assertEqual(list_scenarios(),["climate_ddt_0456","obd-emu"])
         with self.assertRaises(ValueError):
             read_scenario("../private")
         with self.assertRaises(ValueError):
