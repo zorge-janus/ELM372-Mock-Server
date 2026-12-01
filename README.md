@@ -17,7 +17,7 @@ Select the PC in DDT Mobile, scan ECUs, and start ABS, CLIMAT or Multi ECU Recor
 
 ## Combined scenario
 
-The single scenario, `climate_ddt_0456`, combines recorded ABS and Engine frames with dynamic CLIMAT and synthetic periodic faults. The name is retained for compatibility. `--list-scenarios` lists installed scenarios. Seven ECU addresses are supported: 01, 0D, 12, 26, 29, 2C, 7A.
+The Renault scenario, `climate_ddt_0456`, combines recorded ABS and Engine frames with dynamic CLIMAT and synthetic periodic faults. The name is retained for compatibility. `--list-scenarios` lists installed scenarios. Seven ECU addresses are supported: 01, 0D, 12, 26, 29, 2C, 7A.
 
 The 240-second climate timeline includes cold start (0–30 s), warm-up (30–120 s), A/C (120–180 s), synthetic condenser and evaporator faults (180–240 s), and NO DATA on 21C1 (210–220 s). Synthetic values and fault thresholds are not vehicle measurements. The original DDT definition is required for dynamic encoding. VIN registers are withheld.
 
@@ -58,3 +58,7 @@ py -3 elm_mock.py --serial COM9 --traffic-log logs/renault_app_test.jsonl
 ```
 
 Use a new filename on every run. Use --no-traffic-log to opt out. Keep traces local: they can contain identifiers or other sensitive values. Do not commit raw traces; sanitize before sharing. Only test against the offline emulator. Unknown protocol commands may prevent a third-party scanner from completing discovery; inspect the trace before extending protocol support.
+
+## OBD-II scanner discovery profile: obd-emu
+
+Run START_OBD_EMU.bat or `py -3 elm_mock.py --scenario obd-emu --serial COM9`. This profile needs no DDT definition. It simulates generic CAN 11/29-bit discovery, a 120-second synthetic RPM/speed cycle, coolant temperature, throttle and empty DTC lists. Unknown diagnostic requests return NO DATA; no writes are performed. It is not a full Renault CAN emulator. Traffic logging remains enabled; share sanitized logs for further protocol analysis.
