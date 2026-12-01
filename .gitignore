@@ -11,3 +11,7 @@ vehicle.json
 DDT_*.txt
 DDT_*.json
 *.zip
+
+logs/
+traffic_*.jsonl
+*.local.json
