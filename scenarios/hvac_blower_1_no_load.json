@@ -1,0 +1,65 @@
+{
+  "id": "hvac_blower_1_no_load",
+  "description": "Synthetic HVAC blower 1 missing load; opposite channel operating",
+  "mode": "dynamic_climate",
+  "clock_rate": 1,
+  "cycle_seconds": 240,
+  "field_events": [
+    {
+      "field": "Panne prés. retour1 vitesse pulseur",
+      "value": 1,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "panne mémo retour1 vitesse pulseur",
+      "value": 1,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "Mesure vitesse GMV Pulseur1",
+      "value": 0,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "Panne prés. retour2 vitesse pulseur",
+      "value": 0,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "panne mémo retour2 vitesse pulseur",
+      "value": 0,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "Mesure vitesse GMV pulseur2",
+      "value": 50,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "field": "Consigne PWM GMV habitacle",
+      "value": 50,
+      "start": 0,
+      "end": 240
+    }
+  ],
+  "dropouts": [],
+  "required_fields": {
+    "21C0": [
+      "Panne prés. retour1 vitesse pulseur",
+      "panne mémo retour1 vitesse pulseur",
+      "Panne prés. retour2 vitesse pulseur",
+      "panne mémo retour2 vitesse pulseur"
+    ],
+    "21C1": [
+      "Mesure vitesse GMV Pulseur1",
+      "Mesure vitesse GMV pulseur2",
+      "Consigne PWM GMV habitacle"
+    ]
+  }
+}

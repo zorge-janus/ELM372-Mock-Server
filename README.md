@@ -62,3 +62,14 @@ Use a new filename on every run. Use --no-traffic-log to opt out. Keep traces lo
 ## OBD-II scanner discovery profile: obd-emu
 
 Run START_OBD_EMU.bat or `py -3 elm_mock.py --scenario obd-emu --serial COM9`. This profile needs no DDT definition. It simulates generic CAN 11/29-bit discovery, a 120-second synthetic RPM/speed cycle, coolant temperature, throttle and empty DTC lists. Unknown diagnostic requests return NO DATA; no writes are performed. It is not a full Renault CAN emulator. Traffic logging remains enabled; share sanitized logs for further protocol analysis.
+
+## HVAC blower missing-load regression
+
+Use the existing Bluetooth SPP connection. Both profiles are synthetic, based on the observed channel swap, not exact recorded frames. Original local CLIMAT definition is required.
+
+```bat
+py -3 elm_mock.py --scenario hvac_blower_1_no_load --serial COM9
+py -3 elm_mock.py --scenario hvac_blower_2_no_load --serial COM9
+```
+
+The selected channel has zero speed feedback and present/stored feedback flags; the opposite channel has synthetic 50% feedback. PWM command is 50%. Flags are encoded through the original definition (21C0), measurements through 21C1. No actuator commands are enabled. These isolated scenarios intentionally do not use timed replay. The 50% values are test inputs, not measured vehicle values.

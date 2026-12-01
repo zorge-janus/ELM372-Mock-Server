@@ -280,6 +280,8 @@ def main(argv=None):
         parser.error("--speed must be 0..2")
     dataset={"ecus":{}} if scenario["mode"]=="obd_emu" else load_dataset(args.data)
     definition=None
+    if scenario.get("required_fields") and dataset.get("schema")=="local-timed-replay-v1":
+        parser.error("Selected fault scenario requires dynamic frames, not timed replay")
     if dataset.get("schema")!="local-timed-replay-v1" and scenario["mode"]=="dynamic_climate":
         path=args.definition or (ROOT/"Clim_J81_Serie_(vers07).json")
         if not path.is_file():
@@ -290,6 +292,12 @@ def main(argv=None):
         commands={r.get("sentbytes") for r in definition.get("requests",[])}
         if not {"21C0","21C1","21C2","2182"}.issubset(commands):
             parser.error("DDT definition missing required CLIMAT registers")
+        for command,names in scenario.get("required_fields",{}).items():
+            matches=[r for r in definition.get("requests",[]) if r.get("sentbytes")==command]
+            if len(matches)!=1 or any(n not in matches[0].get("receivebyte_dataitems",{}) or n not in definition.get("data",{}) for n in names):
+                parser.error("Fault scenario fields missing or ambiguous: "+command)
+            if not dataset.get("ecus",{}).get("29",{}).get(command):
+                parser.error("Fault scenario missing seed frames: "+command)
     fault_plan=FaultPlan(args.disconnect_after)
     vehicle_started=time.monotonic()
     print("OFFLINE MOCK / no vehicle connection",flush=True)
