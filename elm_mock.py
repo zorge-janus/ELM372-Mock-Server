@@ -12,6 +12,7 @@ import datetime
 import uuid
 
 from dataset import load_dataset
+from obd_emu import ObdEmu
 from dynamic import dropout, encode
 
 ROOT = Path(__file__).resolve().parent
@@ -21,13 +22,13 @@ def list_scenarios():
     return sorted(p.stem for p in SCENARIOS.glob("*.json"))
 
 def read_scenario(name):
-    if not re.fullmatch(r"[a-z][a-z0-9_]*",name):
+    if not re.fullmatch(r"[a-z][a-z0-9_-]*",name):
         raise ValueError("Scenario must be a simple name from scenarios/")
     path=SCENARIOS / (name+".json")
     if not path.is_file():
         raise ValueError("Unknown scenario "+name+"; available: "+", ".join(list_scenarios()))
     config=json.loads(path.read_text(encoding="utf-8"))
-    if config.get("id") != name or config.get("mode") not in ("replay","dynamic_climate"):
+    if config.get("id") != name or config.get("mode") not in ("replay","dynamic_climate","obd_emu"):
         raise ValueError("Invalid scenario metadata: "+path.name)
     if not 0<float(config.get("clock_rate",1))<=100 or float(config.get("cycle_seconds",240))<=0:
         raise ValueError("Invalid scenario clock")
@@ -83,6 +84,7 @@ class Elm:
         self.climate_started=False
         self.started=time.monotonic() if started is None else started
         self.fault_plan=fault_plan
+        self.obd=ObdEmu(self.started) if self.scenario["mode"]=="obd_emu" else None
         self.reset()
     def reset(self):
         self.address=None
@@ -104,7 +106,10 @@ class Elm:
         echo=self.echo
         self.last=command
         delay=20
-        if command=="ATZ":
+        obd_response=self.obd.reply(command) if self.obd is not None else None
+        if obd_response is not None:
+            out=obd_response
+        elif command=="ATZ":
             self.reset()
             out="ELM327 v1.5"
             delay=825
@@ -189,6 +194,8 @@ class Elm:
                     out="57 00"
             if not self.spaces and re.fullmatch(r"(?:[0-9A-Fa-f]{2}\s*)+",out):
                 out="".join(out.split())
+        if self.obd is not None and not self.spaces and obd_response is not None:
+            if re.fullmatch(r"[0-9A-F ]+",out):out=out.replace(" ","")
         if self.speed:
             time.sleep(delay*self.speed/1000)
         separator="\r\n" if self.lf else "\r"
@@ -271,7 +278,7 @@ def main(argv=None):
         parser.error(str(exc))
     if not 0<=args.speed<=2:
         parser.error("--speed must be 0..2")
-    dataset=load_dataset(args.data)
+    dataset={"ecus":{}} if scenario["mode"]=="obd_emu" else load_dataset(args.data)
     definition=None
     if dataset.get("schema")!="local-timed-replay-v1" and scenario["mode"]=="dynamic_climate":
         path=args.definition or (ROOT/"Clim_J81_Serie_(vers07).json")
