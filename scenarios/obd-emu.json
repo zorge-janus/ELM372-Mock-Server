@@ -1,0 +1,7 @@
+{
+  "id": "obd-emu",
+  "mode": "obd_emu",
+  "description": "Synthetic generic OBD-II CAN discovery and driving cycle; no vehicle I/O",
+  "clock_rate": 1,
+  "cycle_seconds": 120
+}
