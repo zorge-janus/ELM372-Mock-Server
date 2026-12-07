@@ -1,0 +1,8 @@
+{
+  "id": "engine_low_battery_voltage",
+  "mode": "synthetic_engine",
+  "engine_case": "low_battery_voltage",
+  "description": "Synthetic test only: 11.0 V adapter reading",
+  "clock_rate": 1,
+  "cycle_seconds": 240
+}
