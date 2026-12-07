@@ -1,0 +1,8 @@
+{
+  "id": "engine_cold_start",
+  "mode": "synthetic_engine",
+  "engine_case": "cold_start",
+  "description": "Synthetic cold start phases; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
