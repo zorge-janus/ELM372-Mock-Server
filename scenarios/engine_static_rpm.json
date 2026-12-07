@@ -1,0 +1,8 @@
+{
+  "id": "engine_static_rpm",
+  "mode": "synthetic_engine",
+  "engine_case": "static_rpm",
+  "description": "Synthetic five-stage RPM sequence; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
