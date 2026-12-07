@@ -1,0 +1,8 @@
+{
+  "id": "engine_warm_idle",
+  "mode": "synthetic_engine",
+  "engine_case": "warm_idle",
+  "description": "Synthetic warm idle; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
