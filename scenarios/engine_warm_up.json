@@ -1,0 +1,8 @@
+{
+  "id": "engine_warm_up",
+  "mode": "synthetic_engine",
+  "engine_case": "warm_up",
+  "description": "Synthetic temperature ramp; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
