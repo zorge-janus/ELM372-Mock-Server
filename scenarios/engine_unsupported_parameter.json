@@ -1,0 +1,8 @@
+{
+  "id": "engine_unsupported_parameter",
+  "mode": "synthetic_engine",
+  "engine_case": "unsupported_parameter",
+  "description": "Synthetic test only: Negative response for 21B1",
+  "clock_rate": 1,
+  "cycle_seconds": 240
+}
