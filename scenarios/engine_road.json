@@ -1,0 +1,8 @@
+{
+  "id": "engine_road",
+  "mode": "synthetic_engine",
+  "engine_case": "road",
+  "description": "Synthetic passive road phases; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
