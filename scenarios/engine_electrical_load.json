@@ -1,0 +1,8 @@
+{
+  "id": "engine_electrical_load",
+  "mode": "synthetic_engine",
+  "engine_case": "electrical_load",
+  "description": "Synthetic accessory load sequence; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
