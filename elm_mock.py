@@ -28,10 +28,12 @@ def read_scenario(name):
     if not path.is_file():
         raise ValueError("Unknown scenario "+name+"; available: "+", ".join(list_scenarios()))
     config=json.loads(path.read_text(encoding="utf-8"))
-    if config.get("id") != name or config.get("mode") not in ("replay","dynamic_climate","obd_emu"):
+    if config.get("id") != name or config.get("mode") not in ("replay","dynamic_climate","obd_emu","synthetic_engine"):
         raise ValueError("Invalid scenario metadata: "+path.name)
     if not 0<float(config.get("clock_rate",1))<=100 or float(config.get("cycle_seconds",240))<=0:
         raise ValueError("Invalid scenario clock")
+    if config["mode"]=="synthetic_engine" and config.get("engine_case") not in ("communication_lost","communication_recovery","invalid_mapping","unsupported_parameter","low_battery_voltage"):
+        raise ValueError("Invalid engine scenario")
     return config
 
 class InjectedDisconnect(ConnectionError):
@@ -85,6 +87,7 @@ class Elm:
         self.started=time.monotonic() if started is None else started
         self.fault_plan=fault_plan
         self.obd=ObdEmu(self.started) if self.scenario["mode"]=="obd_emu" else None
+        self.engine_inits=0
         self.reset()
     def reset(self):
         self.address=None
@@ -116,7 +119,7 @@ class Elm:
         elif command=="ATI":
             out="ELM327 v1.5"
         elif command=="ATRV":
-            out=f"{14.2+0.12*__import__('math').sin((time.monotonic()-self.started)/9):.1f}V"
+            out="11.0V" if self.scenario.get("engine_case")=="low_battery_voltage" else f"{14.2+0.12*__import__('math').sin((time.monotonic()-self.started)/9):.1f}V"
         elif command=="ATE0":
             self.echo=False
             out="OK"
@@ -145,6 +148,7 @@ class Elm:
             out="OK"
         elif command=="ATFI":
             self.initialized=self.protocol and self.address in self.ecus
+            if self.initialized and self.address=="7A":self.engine_inits+=1
             out="BUS INIT: OK" if self.initialized else "BUS INIT: ERROR"
             delay=430
         elif command=="ATDP":
@@ -160,6 +164,27 @@ class Elm:
         elif not self.initialized:
             out="NO DATA"
             delay=1200
+        elif self.address=="7A" and self.scenario["mode"]=="synthetic_engine":
+            case=self.scenario["engine_case"]
+            # Synthetic data, not a model of measured engine behaviour.
+            if command=="2180":
+                identity="618082006119911D303337200000000000CBC100"
+                if case=="invalid_mapping":identity=identity[:14]+"23"+identity[16:]
+                out=bytes.fromhex(identity).hex(" ").upper()
+            elif case=="communication_lost" or (case=="communication_recovery" and self.engine_inits<2):
+                out="NO DATA"
+            elif case=="unsupported_parameter" and command=="21B1":
+                out="7F 21 31"
+            elif command in ("21AA","21A9","21AB","21AC","21AE","21B0","21B1","21B2","21B3","21B4"):
+                out=bytes.fromhex("61"+command[2:]+"00"*24).hex(" ").upper()
+            elif command=="21AF":
+                out=bytes.fromhex("61AF"+"00"*18).hex(" ").upper()
+            elif command=="17FF00":
+                out="57 00"
+            else:
+                out="NO DATA"
+            if not self.spaces and re.fullmatch(r"(?:[0-9A-Fa-f]{2}\s*)+",out):
+                out="".join(out.split())
         else:
             samples=self.ecus.get(self.address,{}).get(command,[])
             if samples:
