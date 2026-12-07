@@ -1,0 +1,8 @@
+{
+  "id": "engine_normal",
+  "mode": "synthetic_engine",
+  "engine_case": "normal",
+  "description": "Nominal synthetic values; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
