@@ -159,7 +159,12 @@ class MockProtocolTests(unittest.TestCase):
             self.assertIn(b"NO DATA",elm.reply("22F190"))
 
     def test_scenario_names(self):
-        self.assertEqual(list_scenarios(),["climate_ddt_0456","obd-emu"])
+        names=list_scenarios()
+        self.assertEqual(names,sorted(set(names)))
+        self.assertTrue({"climate_ddt_0456","obd-emu","engine_communication_lost",
+                         "engine_communication_recovery","engine_invalid_mapping",
+                         "engine_unsupported_parameter","engine_low_battery_voltage"}.issubset(names))
+        for name in names:self.assertEqual(read_scenario(name)["id"],name)
         with self.assertRaises(ValueError):
             read_scenario("../private")
         with self.assertRaises(ValueError):
