@@ -1,0 +1,8 @@
+{
+  "id": "engine_pilot_unknown_status",
+  "mode": "synthetic_engine",
+  "engine_case": "pilot_unknown_status",
+  "description": "Unenumerated pilot status; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
