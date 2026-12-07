@@ -1,0 +1,8 @@
+{
+  "id": "engine_rail_deviation",
+  "mode": "synthetic_engine",
+  "engine_case": "rail_deviation",
+  "description": "Synthetic rail overshoot and undershoot; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
