@@ -14,6 +14,7 @@ import uuid
 from dataset import load_dataset
 from obd_emu import ObdEmu
 from dynamic import dropout, encode
+from engine_synthetic import CASES, encode_frame
 
 ROOT = Path(__file__).resolve().parent
 SCENARIOS = ROOT / "scenarios"
@@ -32,7 +33,7 @@ def read_scenario(name):
         raise ValueError("Invalid scenario metadata: "+path.name)
     if not 0<float(config.get("clock_rate",1))<=100 or float(config.get("cycle_seconds",240))<=0:
         raise ValueError("Invalid scenario clock")
-    if config["mode"]=="synthetic_engine" and config.get("engine_case") not in ("communication_lost","communication_recovery","invalid_mapping","unsupported_parameter","low_battery_voltage"):
+    if config["mode"]=="synthetic_engine" and config.get("engine_case") not in CASES | {"communication_lost","communication_recovery","invalid_mapping","unsupported_parameter","low_battery_voltage"}:
         raise ValueError("Invalid engine scenario")
     return config
 
@@ -82,6 +83,7 @@ class Elm:
         self.speed=speed
         self.definition=definition
         self.scenario=scenario or read_scenario("climate_ddt_0456")
+        if self.scenario["mode"]=="synthetic_engine" and "7A" not in self.ecus:self.ecus=dict(self.ecus,**{"7A":{}})
         self.indices=collections.Counter()
         self.climate_started=False
         self.started=time.monotonic() if started is None else started
@@ -175,6 +177,9 @@ class Elm:
                 out="NO DATA"
             elif case=="unsupported_parameter" and command=="21B1":
                 out="7F 21 31"
+            elif case in CASES and command.startswith("21"):
+                elapsed=(time.monotonic()-self.started)*float(self.scenario.get("clock_rate",1))
+                out=encode_frame(command,case,elapsed) or "NO DATA"
             elif command in ("21AA","21A9","21AB","21AC","21AE","21B0","21B1","21B2","21B3","21B4"):
                 out=bytes.fromhex("61"+command[2:]+"00"*24).hex(" ").upper()
             elif command=="21AF":
