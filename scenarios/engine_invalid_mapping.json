@@ -1,0 +1,8 @@
+{
+  "id": "engine_invalid_mapping",
+  "mode": "synthetic_engine",
+  "engine_case": "invalid_mapping",
+  "description": "Synthetic test only: Synthetic incompatible VDIAG",
+  "clock_rate": 1,
+  "cycle_seconds": 240
+}
