@@ -1,0 +1,8 @@
+{
+  "id": "engine_pilot_zero_duration",
+  "mode": "synthetic_engine",
+  "engine_case": "pilot_zero_duration",
+  "description": "Zero pilot duration without status interpretation; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
