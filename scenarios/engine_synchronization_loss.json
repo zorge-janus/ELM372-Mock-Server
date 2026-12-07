@@ -1,0 +1,8 @@
+{
+  "id": "engine_synchronization_loss",
+  "mode": "synthetic_engine",
+  "engine_case": "synchronization_loss",
+  "description": "Synthetic synchronization loss; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
