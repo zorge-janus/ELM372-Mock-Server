@@ -1,0 +1,8 @@
+{
+  "id": "engine_communication_recovery",
+  "mode": "synthetic_engine",
+  "engine_case": "communication_recovery",
+  "description": "Synthetic test only: NO DATA until second ECU initialization",
+  "clock_rate": 1,
+  "cycle_seconds": 240
+}
