@@ -1,0 +1,8 @@
+{
+  "id": "engine_egr_boost_deviation",
+  "mode": "synthetic_engine",
+  "engine_case": "egr_boost_deviation",
+  "description": "Synthetic air/EGR/boost deviation; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
