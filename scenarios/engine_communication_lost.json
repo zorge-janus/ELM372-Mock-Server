@@ -1,0 +1,8 @@
+{
+  "id": "engine_communication_lost",
+  "mode": "synthetic_engine",
+  "engine_case": "communication_lost",
+  "description": "Synthetic test only: Permanent NO DATA after valid engine identity",
+  "clock_rate": 1,
+  "cycle_seconds": 240
+}
