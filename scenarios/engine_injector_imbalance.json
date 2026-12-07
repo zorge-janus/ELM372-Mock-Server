@@ -1,0 +1,8 @@
+{
+  "id": "engine_injector_imbalance",
+  "mode": "synthetic_engine",
+  "engine_case": "injector_imbalance",
+  "description": "Synthetic cylinder correction disparity; offline only",
+  "clock_rate": 1,
+  "cycle_seconds": 360
+}
