@@ -31,6 +31,9 @@ ENGINE_SCENARIOS={
     "engine_unsupported_parameter":"unsupported_parameter","engine_before_repair":"injector_imbalance",
     "engine_after_repair":"warm_idle",
 }
+for _case in CASES:
+    ENGINE_SCENARIOS.setdefault("engine_"+_case,_case)
+
 def list_scenarios():
     return sorted({p.stem for p in SCENARIOS.glob("*.json")}|set(ENGINE_SCENARIOS))
 
