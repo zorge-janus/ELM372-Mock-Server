@@ -15,6 +15,7 @@ from dataset import load_dataset
 from obd_emu import ObdEmu
 from dynamic import dropout, encode
 from engine_synthetic import CASES, encode_frame
+from espace_synthetic import Espace, SCENARIOS as ESPACE_SCENARIOS
 
 ROOT = Path(__file__).resolve().parent
 SCENARIOS = ROOT / "scenarios"
@@ -35,11 +36,13 @@ for _case in CASES:
     ENGINE_SCENARIOS.setdefault("engine_"+_case,_case)
 
 def list_scenarios():
-    return sorted({p.stem for p in SCENARIOS.glob("*.json")}|set(ENGINE_SCENARIOS))
+    return sorted({p.stem for p in SCENARIOS.glob("*.json")}|set(ENGINE_SCENARIOS)|set(ESPACE_SCENARIOS))
 
 def read_scenario(name):
     if not re.fullmatch(r"[a-z][a-z0-9_-]*",name):
         raise ValueError("Scenario must be a simple name from scenarios/")
+    if name in ESPACE_SCENARIOS:
+        return dict(id=name,mode="synthetic_espace",espace_case=ESPACE_SCENARIOS[name],description="Synthetic seven ECU mixed KWP/CAN transport stimulus")
     if name in ENGINE_SCENARIOS:
         return dict(id=name,mode="synthetic_engine",engine_case=ENGINE_SCENARIOS[name],clock_rate=1,cycle_seconds=360,description="Synthetic test stimulus, not a confirmed diagnosis")
     path=SCENARIOS / (name+".json")
@@ -106,6 +109,7 @@ class Elm:
         self.started=time.monotonic() if started is None else started
         self.fault_plan=fault_plan
         self.obd=ObdEmu(self.started) if self.scenario["mode"]=="obd_emu" else None
+        self.espace=Espace(self.scenario["espace_case"]) if self.scenario["mode"]=="synthetic_espace" else None
         self.engine_inits=0
         self.reset()
     def reset(self):
@@ -129,7 +133,14 @@ class Elm:
         self.last=command
         delay=20
         obd_response=self.obd.reply(command) if self.obd is not None else None
-        if obd_response is not None:
+        if self.espace is not None:
+            out=self.espace.reply(command)
+            self.address=self.espace.address;self.initialized=self.espace.initialized or self.espace.opened
+            if command=="ATZ":self.echo=True;self.spaces=True;self.lf=False
+            elif command in ("ATE0","ATE1"):self.echo=command.endswith("1")
+            elif command in ("ATS0","ATS1"):self.spaces=command.endswith("1")
+            elif command in ("ATL0","ATL1"):self.lf=command.endswith("1")
+        elif obd_response is not None:
             out=obd_response
         elif command=="ATZ":
             self.reset()
@@ -325,7 +336,7 @@ def main(argv=None):
         parser.error(str(exc))
     if not 0<=args.speed<=2:
         parser.error("--speed must be 0..2")
-    dataset={"ecus":{}} if scenario["mode"]=="obd_emu" else load_dataset(args.data)
+    dataset={"ecus":{}} if scenario["mode"] in ("obd_emu","synthetic_espace") else load_dataset(args.data)
     definition=None
     if scenario.get("required_fields") and dataset.get("schema")=="local-timed-replay-v1":
         parser.error("Selected fault scenario requires dynamic frames, not timed replay")

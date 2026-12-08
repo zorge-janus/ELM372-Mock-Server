@@ -1,0 +1,5 @@
+# Espace 0.6.5 dashboard mock scenarios
+
+Branch interim/espace-065-dashboards, based on engine-064 integration. Five offline synthetic profiles, not measured vehicle data or proprietary XML. Six KWP ECU identities, cluster on CAN 250 (743/763) with documented session simulation. Synthetic part numbers and minimal response shapes; zero-filled data tests framing and minimum lengths, never semantic calibration or diagnostic health. No ECU write responses. Optional addresses do not respond. CAN 500 does not identify cluster. Noise uses a foreign CAN header. Short/negative cases verify unavailable response. Existing FaultPlan supports one-shot disconnect on TCP host test only; use Bluetooth SPP for actual phone integration.
+
+Run python elm_mock.py --list-scenarios, then select espace_065_seven_ecus or espace_065_cluster_noise / espace_065_cluster_absent / espace_065_cluster_short / espace_065_cluster_negative. For phone integration add --serial COMx or the existing serial device. No actual car connection. No claim of Android or hardware acceptance.
