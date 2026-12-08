@@ -9,7 +9,8 @@ import math
 
 CASES={"normal","injector_imbalance","pilot_zero_duration","pilot_unknown_status",
        "rail_deviation","egr_boost_deviation","synchronization_loss",
-       "cold_start","warm_idle","static_rpm","road","electrical_load","warm_up"}
+       "cold_start","warm_idle","static_rpm","road","electrical_load","warm_up",
+       "cylinder_3_positive_correction","rail_undershoot","rail_overshoot","boost_deviation","egr_deviation"}
 
 def encode_frame(command,case,elapsed):
     if case not in CASES:raise ValueError("Unknown synthetic diagnostic case")
@@ -23,6 +24,11 @@ def encode_frame(command,case,elapsed):
     air_target=500;air_actual=480; egr_target=1.3;egr_actual=1.32
     corrections=[-.4,-.3,1.0,-.3]
     if case=="injector_imbalance":corrections=[-2.0,-1.0,4.0,-1.0]
+    elif case=="cylinder_3_positive_correction":corrections=[-.5,-.5,1.5,-.5]
+    elif case=="rail_undershoot":rail_actual=rail_target-50000
+    elif case=="rail_overshoot":rail_actual=rail_target+60000
+    elif case=="boost_deviation":boost_actual=850
+    elif case=="egr_deviation":egr_actual=2.2;air_actual=250
     elif case=="pilot_zero_duration":pilot=0
     elif case=="pilot_unknown_status":pilot_status=0x1234
     elif case=="rail_deviation":rail_actual=rail_target+60000*int(t%40<20)-50000*int(t%40>=20)
