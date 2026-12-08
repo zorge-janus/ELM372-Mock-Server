@@ -19,12 +19,26 @@ from engine_synthetic import CASES, encode_frame
 ROOT = Path(__file__).resolve().parent
 SCENARIOS = ROOT / "scenarios"
 
+# Canonical task scenario IDs reuse existing generators; no duplicate implementation.
+ENGINE_SCENARIOS={
+    "engine_healthy_idle":"warm_idle","engine_cold_start":"cold_start","engine_warmup":"warm_up",
+    "engine_injector_imbalance":"injector_imbalance","engine_cylinder_3_positive_correction":"cylinder_3_positive_correction",
+    "engine_pilot_injection_active":"normal","engine_pilot_injection_disabled":"pilot_zero_duration",
+    "engine_rail_pressure_undershoot":"rail_undershoot","engine_rail_pressure_overshoot":"rail_overshoot",
+    "engine_boost_deviation":"boost_deviation","engine_egr_deviation":"egr_deviation","engine_sync_lost":"synchronization_loss",
+    "engine_low_battery_voltage":"low_battery_voltage","engine_communication_lost":"communication_lost",
+    "engine_communication_recovery":"communication_recovery","engine_invalid_mapping":"invalid_mapping",
+    "engine_unsupported_parameter":"unsupported_parameter","engine_before_repair":"injector_imbalance",
+    "engine_after_repair":"warm_idle",
+}
 def list_scenarios():
-    return sorted(p.stem for p in SCENARIOS.glob("*.json"))
+    return sorted({p.stem for p in SCENARIOS.glob("*.json")}|set(ENGINE_SCENARIOS))
 
 def read_scenario(name):
     if not re.fullmatch(r"[a-z][a-z0-9_-]*",name):
         raise ValueError("Scenario must be a simple name from scenarios/")
+    if name in ENGINE_SCENARIOS:
+        return dict(id=name,mode="synthetic_engine",engine_case=ENGINE_SCENARIOS[name],clock_rate=1,cycle_seconds=360,description="Synthetic test stimulus, not a confirmed diagnosis")
     path=SCENARIOS / (name+".json")
     if not path.is_file():
         raise ValueError("Unknown scenario "+name+"; available: "+", ".join(list_scenarios()))
