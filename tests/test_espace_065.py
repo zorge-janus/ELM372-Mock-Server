@@ -46,3 +46,27 @@ class EspaceTests(unittest.TestCase):
         with self.assertRaises(InjectedDisconnect):reply(e,"2180")
         e=make(fault=fault);setup(e);reply(e,"10C0")
         self.assertEqual(reply(e,"2180"),frames(identity("51")))
+
+class Espace067Tests(unittest.TestCase):
+    def test_limited_adapter(self):
+        e=make("espace_067_limited_adapter")
+        self.assertEqual(kwp(e,"01"),"?")
+        setup(e);self.assertEqual(reply(e,"2180"),"UNABLE TO CONNECT")
+    def test_can500_error(self):
+        e=make("espace_067_can500_error");setup(e,"6")
+        self.assertEqual(reply(e,"2180"),"CAN ERROR")
+    def test_1a_cases(self):
+        for case in ("noise","disconnect"):
+            e=make("espace_067_route_1a_"+case);setup(e)
+            reply(e,"ATSH711");reply(e,"ATCRA731")
+            if case=="noise":self.assertEqual(len(reply(e,"2180").split("\r")),32)
+            else:
+                with self.assertRaises(InjectedDisconnect):reply(e,"2180")
+    def test_service_preview(self):
+        e=make("espace_067_service_preview");setup(e);reply(e,"10C0")
+        self.assertEqual(reply(e,"2119"),"763 04 61 19 00 00")
+        self.assertEqual(reply(e,"211A"),"763 03 61 1A 06")
+        self.assertEqual(reply(e,"2118"),"763 05 61 18 01 E2 40")
+        b=bytearray.fromhex("6111")+bytearray(44);b[18:20]=bytes([10,12])
+        self.assertEqual(reply(e,"2111"),frames(bytes(b)))
+        self.assertEqual(reply(e,"3B190000"),"?")

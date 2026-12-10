@@ -134,6 +134,9 @@ class Elm:
         delay=20
         obd_response=self.obd.reply(command) if self.obd is not None else None
         if self.espace is not None:
+            if (self.espace.case=="route_1a_disconnect" and command=="2180"
+                    and self.espace.protocol=="ATSP8" and self.espace.tx=="711" and self.espace.rx=="731"):
+                raise InjectedDisconnect("synthetic 1A CAN250 transport loss")
             out=self.espace.reply(command)
             self.address=self.espace.address;self.initialized=self.espace.initialized or self.espace.opened
             if command=="ATZ":self.echo=True;self.spaces=True;self.lf=False
