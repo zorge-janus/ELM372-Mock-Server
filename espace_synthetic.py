@@ -16,6 +16,13 @@ SCENARIOS={
     "espace_067_route_1a_noise":"route_1a_noise",
     "espace_067_route_1a_disconnect":"route_1a_disconnect",
     "espace_067_service_preview":"service_preview",
+    "espace_067_service_reset_ok":"service_reset_ok",
+    "espace_067_service_reset_rejected":"service_reset_rejected",
+    "espace_067_service_reset_lost_ack":"service_reset_lost_ack",
+    "espace_067_service_reset_mismatch":"service_reset_mismatch",
+    "espace_067_service_reset_absent":"service_reset_absent",
+    "espace_067_service_reset_wrong_identity":"service_reset_wrong_identity",
+
 }
 # Synthetic identity shape compatible with the scanner's 2180 decoder.
 # Match declared reference definition families, NOT actual car identities.
@@ -54,7 +61,12 @@ def frames(payload,rx="763"):
 class Espace:
     """Small explicit adapter state machine; not a general CAN emulator."""
     def __init__(self,case):
-        self.case=case;self.reset()
+        self.case=case
+        # Volatile, fabricated counters. ATZ/ATPC do not reset these values.
+        # A newly constructed emulator is a new fixture, not durable storage.
+        self.service_km=0;self.service_months=6
+        self.service_writes=[]
+        self.reset()
     def reset(self):
         self.protocol=None;self.address=None;self.tx=None;self.rx=None
         self.initialized=False;self.opened=False;self.headers=False
@@ -91,16 +103,37 @@ class Espace:
         if can and self.case=="absent":return "NO DATA"
         if c=="10C0" and can:self.opened=True;return frames(b"\x50\xc0")
         if can and not self.opened:return frames(b"\x7f\x21\x22") if c=="2180" else "NO DATA"
-        if c=="2180":payload=identity(self.address)
+        reset_case=self.case.startswith("service_reset_")
+        if can and reset_case and re.fullmatch(r"3B(?:19[0-9A-F]{4}|1A[0-9A-F]{2})",c):
+            # ONLY this synthetic fixture accepts the two current-counter
+            # writes, only the configured fixture target, never configuration.
+            if self.case in ("service_reset_absent","service_reset_wrong_identity"):
+                return frames(bytes.fromhex("7F3B31"))
+            if c not in ("3B192710","3B1A0C"):
+                return frames(bytes.fromhex("7F3B31"))
+            self.service_writes.append(c)
+            if c=="3B192710":
+                if self.case=="service_reset_mismatch":self.service_km=9999
+                else:self.service_km=10000
+                if self.case=="service_reset_lost_ack":return "NO DATA"
+                return frames(bytes.fromhex("7B19"))
+            if self.case=="service_reset_rejected":
+                return frames(bytes.fromhex("7F3B22"))
+            self.service_months=12
+            return frames(bytes.fromhex("7B1A"))
+        if c=="2180":
+            payload=identity(self.address)
+            if can and self.case=="service_reset_wrong_identity":
+                payload=payload[:-2]+bytes.fromhex("FFFF")
         elif c=="17FF00":payload=b"\x57\x00"
         elif c in LENGTHS.get(self.address,{}):
             payload=bytes.fromhex("61"+c[2:])+bytes(LENGTHS[self.address][c]-2)
-            if can and self.case=="service_preview":
+            if can and (self.case=="service_preview" or reset_case):
                 b=bytearray(payload)
-                if c=="2111":b[18:20]=bytes([10,12])
+                if c=="2111":b[18:20]=bytes([254 if self.case=="service_reset_absent" else 10,12])
                 if c=="2118":b[2:5]=(123456).to_bytes(3,"big")
-                if c=="2119":b[2:4]=(0).to_bytes(2,"big")
-                if c=="211A":b[2]=6
+                if c=="2119":b[2:4]=self.service_km.to_bytes(2,"big")
+                if c=="211A":b[2]=self.service_months
                 if c=="2112":b[19:21]=(2100).to_bytes(2,"big");b[23:25]=(2200).to_bytes(2,"big")
                 payload=bytes(b)
             if can and c=="2112":
